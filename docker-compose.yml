@@ -1,0 +1,67 @@
+
+
+
+services:
+  api:
+    build: .
+    container_name: lab11-api
+    ports:
+      - "8003:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-gpt-4o-mini}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - lab11_network
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: lab11-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5436:5432"
+    volumes:
+      - lab11_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lab11_network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: lab11-redis
+    ports:
+      - "6383:6379"
+    volumes:
+      - lab11_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lab11_network
+    restart: unless-stopped
+
+volumes:
+  lab11_pgdata:
+  lab11_redisdata:
+
+networks:
+  lab11_network:
+    driver: bridge
